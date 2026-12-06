@@ -668,6 +668,7 @@ async function resolveCapturedGitHubCredentials(
       env,
     };
   }
+  const ownerlessRun = context?.cause === "company_default";
   try {
     const resolved = await resolveManagedGitHubCredential(
       db,
@@ -676,11 +677,10 @@ async function resolveCapturedGitHubCredentials(
       {
         agentId: run.agentId,
         heartbeatRunId: run.id,
-        allowStandingDelegation: false,
-        responsibleUserId:
-          context?.cause === "company_default"
-            ? null
-            : (context?.responsibleUserId ?? null),
+        allowStandingDelegation: ownerlessRun,
+        responsibleUserId: ownerlessRun
+          ? null
+          : (context?.responsibleUserId ?? null),
         issueId:
           typeof run.contextSnapshot?.issueId === "string"
             ? run.contextSnapshot.issueId
