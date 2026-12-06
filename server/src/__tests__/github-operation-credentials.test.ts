@@ -618,6 +618,28 @@ const support = external ? { supported: true } : await getEmbeddedPostgresTestSu
         {},
       );
     });
+    it("resolves a grant its owner delegated to this agent for a company default run", async () => {
+      const input = await seed();
+      const delegated = await grant(input, "A");
+      await db
+        .update(runIdentityContexts)
+        .set({ cause: "company_default" })
+        .where(eq(runIdentityContexts.runId, input.runId));
+      const otherAgentId = randomUUID();
+      await db.insert(agents).values({
+        id: otherAgentId, companyId: input.companyId, name: otherAgentId, role: "engineer", adapterType: "codex_local",
+      });
+      await db.insert(connectionGrantDelegations).values({
+        companyId: input.companyId, grantId: delegated.id, agentId: otherAgentId, createdByUserId: "A",
+      });
+      expect((await resolveGitHubOperationCredentials(db, input)).env).toEqual({});
+      await db.insert(connectionGrantDelegations).values({
+        companyId: input.companyId, grantId: delegated.id, agentId: input.agentId, createdByUserId: "A",
+      });
+      expect(await resolveGitHubOperationCredentials(db, input)).toMatchObject({
+        status: "available", source: "personal", login: "A", grantId: delegated.id,
+      });
+    });
     it.each([false, true])(
       "withholds sponsor and dedicated credentials from every low-trust policy source (dedicated=%s)",
       async (dedicated) => {
